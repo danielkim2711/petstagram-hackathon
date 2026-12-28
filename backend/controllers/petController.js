@@ -86,7 +86,7 @@ const updatePet = asyncHandler(async (req, res) => {
   }
 
   const updatedPet = await Pet.findByIdAndUpdate(req.params.id, req.body, {
-    new: true,
+    returnDocument: 'after',
   });
 
   res.status(200).json(updatedPet);
@@ -114,7 +114,7 @@ const deletePet = asyncHandler(async (req, res) => {
     throw new Error('Invalid Request. Unauthorised');
   }
 
-  await pet.remove();
+  await pet.deleteOne();
 
   res.status(200).json({ _id: req.params.id, success: true });
 });
