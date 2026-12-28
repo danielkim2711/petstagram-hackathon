@@ -17,7 +17,7 @@ const generateToken = (id) => {
 // @Route   POST /api/users
 // @Access  Public
 const registerUser = asyncHandler(async (req, res) => {
-  const { name, imageUrl, email, password, isAdmin } = req.body;
+  const { name, imageUrl, email, password } = req.body;
 
   if (!name || !email || !password) {
     res.status(400);
@@ -41,7 +41,6 @@ const registerUser = asyncHandler(async (req, res) => {
     imageUrl,
     email,
     password: hashedPassword,
-    isAdmin: isAdmin ? isAdmin : false,
   });
 
   if (user) {
@@ -91,9 +90,24 @@ const updateUser = asyncHandler(async (req, res) => {
     throw new Error('User not found');
   }
 
-  const updatedUser = await User.findByIdAndUpdate(req.params.id, req.body, {
-    new: true,
-  });
+  // Check the logged in user matches with the user to be updated
+  if (user._id.toString() !== req.user._id.toString()) {
+    res.status(401);
+    throw new Error('Invalid Request. Unauthorised');
+  }
+
+  // Only allow these fields to be updated, so that isAdmin cannot be changed
+  const { name, imageUrl, email, password } = req.body;
+  const updates = { name, imageUrl, email };
+
+  if (password) {
+    const salt = await bcrypt.genSalt();
+    updates.password = await bcrypt.hash(password, salt);
+  }
+
+  const updatedUser = await User.findByIdAndUpdate(req.params.id, updates, {
+    returnDocument: 'after',
+  }).select('-password');
 
   res.status(200).json(updatedUser);
 });
@@ -109,10 +123,16 @@ const deleteUser = asyncHandler(async (req, res) => {
     throw new Error('User not found');
   }
 
+  // Check the logged in user matches with the user to be deleted
+  if (user._id.toString() !== req.user._id.toString()) {
+    res.status(401);
+    throw new Error('Invalid Request. Unauthorised');
+  }
+
   // Delete associated user's posts and pets
-  await Post.find({ user: req.params.id }).remove();
-  await Pet.find({ user: req.params.id }).remove();
-  await user.remove();
+  await Post.deleteMany({ user: req.params.id });
+  await Pet.deleteMany({ user: req.params.id });
+  await user.deleteOne();
 
   res.status(200).json({ _id: req.params.id, success: true });
 });

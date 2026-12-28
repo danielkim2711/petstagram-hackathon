@@ -64,7 +64,7 @@ const updatePost = asyncHandler(async (req, res) => {
   }
 
   const updatedPost = await Post.findByIdAndUpdate(req.params.id, req.body, {
-    new: true,
+    returnDocument: 'after',
   });
 
   res.status(200).json(updatedPost);
@@ -87,7 +87,7 @@ const deletePost = asyncHandler(async (req, res) => {
     throw new Error('User do not match. Not Authorised');
   }
 
-  await post.remove();
+  await post.deleteOne();
 
   res.status(200).json({ _id: req.params.id, success: true });
 });
